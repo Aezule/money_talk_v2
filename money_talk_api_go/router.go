@@ -46,6 +46,7 @@ func setupRouter(store transactions.Store) *gin.Engine {
 		middleware.RequireJSON(),
 		middleware.LimitBody(maxBodyBytes),
 	)
+	registerDocs(r)
 	transactions.NewHandler(store).Register(r)
 	return r
 }

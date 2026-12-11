@@ -241,3 +241,37 @@ jobs:
           go-version-file: money_talk_api_go/go.mod
           cache-dependency-path: money_talk_api_go/go.sum
       - run: go build ./...
+
+  docker:
+    name: Docker · Compose
+    needs: [front-test, api-test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Build des images
+        run: docker compose build
+      - name: Démarrage de la stack
+        run: docker compose up -d --wait --wait-timeout 120
+      - name: Smoke tests (front, API via /api, Swagger)
+        run: |
+          check() {
+            for i in $(seq 1 20); do
+              if curl -fsS -o /dev/null "$1"; then echo "OK  $1"; return 0; fi
+              sleep 2
+            done
+            echo "::error::$1 ne répond pas"; return 1
+          }
+          check http://localhost:8080/
+          check http://localhost:8080/api/transactions
+          check http://localhost:8081/docs
+          check http://localhost:8081/openapi.yaml
+          count=$(curl -fsS http://localhost:8080/api/transactions | jq length)
+          echo "Transactions de démo : $count"
+          test "$count" -ge 1
+          curl -fsSI http://localhost:8080/ | grep -i '^content-security-policy:'
+      - name: Logs en cas d'échec
+        if: failure()
+        run: docker compose logs
+      - name: Arrêt
+        if: always()
+        run: docker compose down -v
