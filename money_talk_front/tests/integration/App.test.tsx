@@ -6,8 +6,20 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import App from '../../src/App'
 
 const transactions = [
-  { ID: '6b0019506723ec33747c6201', description: 'Salaire', amount: 250000, type: 'income', date: '2026-10-28T09:00:00.000Z' },
-  { ID: '6b0019506723ec33747c6202', description: 'Loyer', amount: 85000, type: 'expense', date: '2026-10-27T08:00:00.000Z' },
+  {
+    ID: '6b0019506723ec33747c6201',
+    description: 'Salaire',
+    amount: 250000,
+    type: 'income',
+    date: '2026-10-28T09:00:00.000Z',
+  },
+  {
+    ID: '6b0019506723ec33747c6202',
+    description: 'Loyer',
+    amount: 85000,
+    type: 'expense',
+    date: '2026-10-27T08:00:00.000Z',
+  },
 ]
 
 const server = setupServer(

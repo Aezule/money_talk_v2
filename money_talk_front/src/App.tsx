@@ -53,7 +53,11 @@ export default function App() {
         Solde : <strong data-testid="balance">{formatCents(balance(items))}</strong>
       </p>
       <TransactionForm onSubmit={handleCreate} />
-      {error && <p role="alert" className="error">Erreur : {error}</p>}
+      {error && (
+        <p role="alert" className="error">
+          Erreur : {error}
+        </p>
+      )}
       {loading ? <p>Chargement…</p> : <TransactionList items={items} onDelete={handleDelete} />}
     </main>
   )

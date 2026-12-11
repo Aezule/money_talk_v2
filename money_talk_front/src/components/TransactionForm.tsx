@@ -36,8 +36,19 @@ export function TransactionForm({ onSubmit }: Props) {
 
   return (
     <form onSubmit={handleSubmit} aria-label="Nouvelle transaction">
-      <input aria-label="Description" placeholder="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
-      <input aria-label="Montant" placeholder="0,00" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <input
+        aria-label="Description"
+        placeholder="Description"
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+      />
+      <input
+        aria-label="Montant"
+        placeholder="0,00"
+        inputMode="decimal"
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+      />
       <select aria-label="Type" value={type} onChange={(e) => setType(e.target.value as 'expense' | 'income')}>
         <option value="expense">Dépense</option>
         <option value="income">Revenu</option>
@@ -47,7 +58,11 @@ export function TransactionForm({ onSubmit }: Props) {
         <input type="checkbox" checked={isRecurring} onChange={(e) => setIsRecurring(e.target.checked)} /> Récurrente
       </label>
       <button type="submit">Ajouter</button>
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
     </form>
   )
 }
