@@ -10,10 +10,12 @@ Ce fichier donne le contexte de travail aux agents de code (et aux humains) qui 
 | `money_talk_api_go/router.go` | Configuration (`PORT`, `CORS_ALLOWED_ORIGINS`) et assemblage des middlewares et routes. |
 | `money_talk_api_go/server.go` | Point d'entrée `main()` uniquement, exclu de la couverture. |
 | `money_talk_api_go/docs.go` | `/openapi.yaml` (embarqué) et Swagger UI sur `/docs`. |
-| `money_talk_api_go/transactions/` | `Handler` HTTP, interface `Store`, `MongoStore`. |
-| `money_talk_api_go/middleware/` | CORS, en-têtes de sécurité, `RequireJSON`, `LimitBody`. |
-| `money_talk_api_go/domain/` | Modèles (`Transaction`, `TransactionInput` + validation). |
-| `money_talk_front/src/api/` | Client HTTP. `schema.d.ts` est **généré** : ne jamais l'éditer à la main. |
+| `money_talk_api_go/auth/` | Comptes et sessions : `/auth/*`, `RequireAuth`, `UserID(c)`, limiteur de connexion. |
+| `money_talk_api_go/transactions/` | `Handler` HTTP, interface `Store` (toujours filtrée par utilisateur), `MongoStore`. |
+| `money_talk_api_go/middleware/` | CORS, en-têtes de sécurité, `CheckOrigin`, `RequireJSON`, `LimitBody`. |
+| `money_talk_api_go/domain/` | Modèles (`Transaction`, `TransactionInput` + validation, `User`, `Session`). |
+| `money_talk_front/src/api/` | Client HTTP (`http.ts`), `auth.ts`, `transactions.ts`. `schema.d.ts` est **généré** : ne jamais l'éditer à la main. |
+| `money_talk_front/src/App.tsx` | Garde d'authentification : `AuthForm` sans session, sinon `UserBar` et `Dashboard`. |
 | `money_talk_front/tests/` | `unit/`, `integration/` (MSW), `e2e/` (Playwright + Prism). |
 | `.github/workflows/ci.yml` | Pipeline : sécurité, puis lint/test front et API, puis Sonar, builds et Docker. |
 | `render.yaml` | Déploiement Render, avec les en-têtes de sécurité du front. |
@@ -49,13 +51,22 @@ docker compose up --build
    - les tests unitaires avec `memoryStore` ;
    - les tests d'intégration dans `mongo_store_test.go`.
 4. Mettre à jour la liste des routes attendues dans `router_test.go`.
+5. Toute nouvelle route métier se monte sur le groupe `protected` (derrière `RequireAuth`) et filtre ses données par `auth.UserID(c)`. Seules les routes de connexion et la documentation sont publiques.
 
 ## Règles à respecter
 
 - **Format des erreurs** : `{"statusCode": <code>, "message": "..."}` (schéma `Error`). Ne jamais exposer le détail d'une erreur interne (500 → `internal error`).
 - **Identifiants** : la clé publique est le champ `id` (24 caractères hexadécimaux), exposé en JSON sous la forme `ID`. L'`_id` Mongo n'est jamais exposé.
 - **Montants** : entiers en centimes, strictement positifs.
-- **Écritures** : en `application/json` obligatoirement (le middleware renvoie 415 sinon). Ne pas affaiblir CORS (pas de `*`) ni la CSP (pas de `unsafe-inline` sur le front).
+- **Écritures** : en `application/json` obligatoirement (le middleware renvoie 415 sinon), et depuis une origine autorisée (403 sinon).
+- **À ne jamais affaiblir** :
+  - CORS : pas de `*`, pas de `Allow-Credentials` ;
+  - CSP : pas de `unsafe-inline` sur le front ;
+  - cookie de session : toujours `HttpOnly`, `Secure` et `SameSite=Strict`.
+- **Données sensibles** :
+  - ne jamais stocker de jeton ni de donnée de session dans `localStorage` ou `sessionStorage` ;
+  - ne jamais renvoyer `passwordHash` ;
+  - mots de passe : bcrypt uniquement.
 - **Front** :
   - aucun `dangerouslySetInnerHTML` ;
   - les appels passent par `request()` dans `src/api/transactions.ts` ;

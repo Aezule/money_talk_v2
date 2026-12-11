@@ -8,22 +8,22 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
+	"github.com/aezule/money_talk_Go/auth"
 	"github.com/aezule/money_talk_Go/domain"
 )
 
-// demoUserID est le propriétaire des transactions tant que l'authentification n'existe pas.
-const demoUserID = "demo-user"
-
-// Handler expose les routes /transactions décrites dans openapi.yaml.
+// Handler expose les routes /transactions décrites dans openapi.yaml. Il doit être monté
+// derrière auth.RequireAuth : chaque requête agit pour le compte de l'utilisateur connecté.
 type Handler struct {
-	store Store
+	store  Store
+	userID func(*gin.Context) string
 }
 
 func NewHandler(store Store) *Handler {
-	return &Handler{store: store}
+	return &Handler{store: store, userID: auth.UserID}
 }
 
-// Register déclare les routes sur le routeur fourni.
+// Register déclare les routes sur le routeur fourni (un groupe protégé).
 func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/transactions", h.list)
 	r.POST("/transactions", h.create)
@@ -52,7 +52,7 @@ func (h *Handler) listRecurring(c *gin.Context) {
 }
 
 func (h *Handler) respondList(c *gin.Context, onlyRecurring bool) {
-	items, err := h.store.List(c.Request.Context(), onlyRecurring)
+	items, err := h.store.List(c.Request.Context(), h.userID(c), onlyRecurring)
 	if h.failed(c, err) {
 		return
 	}
@@ -64,7 +64,7 @@ func (h *Handler) get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	t, err := h.store.Get(c.Request.Context(), id)
+	t, err := h.store.Get(c.Request.Context(), h.userID(c), id)
 	if h.failed(c, err) {
 		return
 	}
@@ -77,7 +77,7 @@ func (h *Handler) create(c *gin.Context) {
 		return
 	}
 	now := time.Now().UTC()
-	t := domain.Transaction{UserID: demoUserID, CreatedAt: now, UpdatedAt: now}
+	t := domain.Transaction{UserID: h.userID(c), CreatedAt: now, UpdatedAt: now}
 	t.MongoID = primitive.NewObjectID()
 	t.ID = t.MongoID.Hex()
 	in.ApplyTo(&t)
@@ -96,7 +96,7 @@ func (h *Handler) update(c *gin.Context) {
 	if !ok {
 		return
 	}
-	t, err := h.store.Update(c.Request.Context(), id, in, time.Now().UTC())
+	t, err := h.store.Update(c.Request.Context(), h.userID(c), id, in, time.Now().UTC())
 	if h.failed(c, err) {
 		return
 	}
@@ -108,7 +108,7 @@ func (h *Handler) delete(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if h.failed(c, h.store.Delete(c.Request.Context(), id)) {
+	if h.failed(c, h.store.Delete(c.Request.Context(), h.userID(c), id)) {
 		return
 	}
 	c.Status(http.StatusOK)

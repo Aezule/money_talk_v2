@@ -6,7 +6,7 @@ type Props = { onSubmit: (input: TransactionInput) => Promise<boolean> }
 
 const today = () => new Date().toISOString().slice(0, 10)
 
-export function TransactionForm({ onSubmit }: Props) {
+export function TransactionForm({ onSubmit }: Readonly<Props>) {
   const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
   const [type, setType] = useState<'expense' | 'income'>('expense')

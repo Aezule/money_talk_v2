@@ -21,8 +21,13 @@ func NewMongoStore(coll *mongo.Collection) *MongoStore {
 	return &MongoStore{coll: coll}
 }
 
-func (s *MongoStore) List(ctx context.Context, onlyRecurring bool) ([]domain.Transaction, error) {
-	filter := bson.M{}
+// owned restreint une requête aux transactions de l'utilisateur.
+func owned(userID, id string) bson.M {
+	return bson.M{"userId": userID, "id": id}
+}
+
+func (s *MongoStore) List(ctx context.Context, userID string, onlyRecurring bool) ([]domain.Transaction, error) {
+	filter := bson.M{"userId": userID}
 	if onlyRecurring {
 		filter["isRecurring"] = true
 	}
@@ -40,9 +45,9 @@ func (s *MongoStore) List(ctx context.Context, onlyRecurring bool) ([]domain.Tra
 	return items, nil
 }
 
-func (s *MongoStore) Get(ctx context.Context, id string) (domain.Transaction, error) {
+func (s *MongoStore) Get(ctx context.Context, userID, id string) (domain.Transaction, error) {
 	var t domain.Transaction
-	err := s.coll.FindOne(ctx, bson.M{"id": id}).Decode(&t)
+	err := s.coll.FindOne(ctx, owned(userID, id)).Decode(&t)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return t, ErrNotFound
 	}
@@ -54,7 +59,7 @@ func (s *MongoStore) Create(ctx context.Context, t domain.Transaction) error {
 	return err
 }
 
-func (s *MongoStore) Update(ctx context.Context, id string, in domain.TransactionInput, updatedAt time.Time) (domain.Transaction, error) {
+func (s *MongoStore) Update(ctx context.Context, userID, id string, in domain.TransactionInput, updatedAt time.Time) (domain.Transaction, error) {
 	var t domain.Transaction
 	in.ApplyTo(&t)
 	set := bson.D{
@@ -67,15 +72,15 @@ func (s *MongoStore) Update(ctx context.Context, id string, in domain.Transactio
 		{Key: "updatedAt", Value: updatedAt},
 	}
 	after := options.FindOneAndUpdate().SetReturnDocument(options.After)
-	err := s.coll.FindOneAndUpdate(ctx, bson.M{"id": id}, bson.M{"$set": set}, after).Decode(&t)
+	err := s.coll.FindOneAndUpdate(ctx, owned(userID, id), bson.M{"$set": set}, after).Decode(&t)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return t, ErrNotFound
 	}
 	return t, err
 }
 
-func (s *MongoStore) Delete(ctx context.Context, id string) error {
-	res, err := s.coll.DeleteOne(ctx, bson.M{"id": id})
+func (s *MongoStore) Delete(ctx context.Context, userID, id string) error {
+	res, err := s.coll.DeleteOne(ctx, owned(userID, id))
 	if err != nil {
 		return err
 	}
