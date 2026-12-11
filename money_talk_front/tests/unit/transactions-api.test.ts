@@ -27,7 +27,9 @@ describe('api transactions', () => {
 
     const options = fakeFetch.mock.calls[0][1]
     expect(options.method).toBe('POST')
-    expect(options.body).toBe('{"description":"Courses","amount":1200,"type":"expense","date":"2026-10-29T12:00:00.000Z"}')
+    expect(options.body).toBe(
+      '{"description":"Courses","amount":1200,"type":"expense","date":"2026-10-29T12:00:00.000Z"}',
+    )
   })
 
   it('deleteTransaction envoie un DELETE', async () => {
