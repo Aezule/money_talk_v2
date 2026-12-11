@@ -293,7 +293,11 @@ jobs:
             echo "::error::$url ne répond pas"; return 1
           }
           status() { curl -s -o /dev/null -w "%{http_code}" "$@"; }
-          expect() { [ "$1" = "$2" ] || { echo "::error::$3 : attendu $2, reçu $1"; exit 1; }; echo "OK  $3 ($1)"; }
+          expect() {
+            local got="$1" want="$2" label="$3"
+            if [ "$got" != "$want" ]; then echo "::error::$label : attendu $want, reçu $got"; exit 1; fi
+            echo "OK  $label ($got)"
+          }
           api=http://localhost:8080/api
           json=(-H "Content-Type: application/json" -H "Origin: http://localhost:8080")
 
