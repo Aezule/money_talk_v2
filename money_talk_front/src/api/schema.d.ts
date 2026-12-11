@@ -30,8 +30,8 @@ export interface paths {
                         /**
                          * @example [
                          *       {
-                         *         "ID": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-                         *         "categoryId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                         *         "ID": "6b0019506723ec33747c6203",
+                         *         "categoryId": "6b0019506723ec33747c6206",
                          *         "amount": 1200,
                          *         "type": "expense",
                          *         "date": "2026-10-29T12:00:00.000Z",
@@ -39,8 +39,8 @@ export interface paths {
                          *         "isRecurring": false
                          *       },
                          *       {
-                         *         "ID": "9b2d1c3e-4f5a-4b6c-8d7e-1f2a3b4c5d6e",
-                         *         "categoryId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+                         *         "ID": "6b0019506723ec33747c6207",
+                         *         "categoryId": "6b0019506723ec33747c6200",
                          *         "amount": 250000,
                          *         "type": "income",
                          *         "date": "2026-10-28T09:00:00.000Z",
@@ -48,8 +48,8 @@ export interface paths {
                          *         "isRecurring": true
                          *       },
                          *       {
-                         *         "ID": "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9",
-                         *         "categoryId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+                         *         "ID": "6b0019506723ec33747c6205",
+                         *         "categoryId": "6b0019506723ec33747c6201",
                          *         "amount": 85000,
                          *         "type": "expense",
                          *         "date": "2026-10-27T08:00:00.000Z",
@@ -57,8 +57,8 @@ export interface paths {
                          *         "isRecurring": true
                          *       },
                          *       {
-                         *         "ID": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
-                         *         "categoryId": "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f",
+                         *         "ID": "6b0019506723ec33747c6208",
+                         *         "categoryId": "6b0019506723ec33747c6202",
                          *         "amount": 1599,
                          *         "type": "expense",
                          *         "date": "2026-10-26T20:30:00.000Z",
@@ -66,8 +66,8 @@ export interface paths {
                          *         "isRecurring": true
                          *       },
                          *       {
-                         *         "ID": "d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a",
-                         *         "categoryId": "4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f8a",
+                         *         "ID": "6b0019506723ec33747c6209",
+                         *         "categoryId": "6b0019506723ec33747c6204",
                          *         "amount": 4250,
                          *         "type": "expense",
                          *         "date": "2026-10-25T13:15:00.000Z",
@@ -257,7 +257,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         TransactionInput: {
-            /** @example 7c9e6679-7425-40de-944b-e07fc1f90ae7 */
+            /** @example 6b0019506723ec33747c6206 */
             categoryId?: string;
             /**
              * @description Montant en centimes, strictement positif
@@ -280,7 +280,7 @@ export interface components {
             isRecurring?: boolean;
         };
         Transaction: {
-            /** @example 3fa85f64-5717-4562-b3fc-2c963f66afa6 */
+            /** @example 6b0019506723ec33747c6203 */
             ID?: string;
         } & components["schemas"]["TransactionInput"];
         Error: {
