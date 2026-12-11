@@ -151,7 +151,8 @@ jobs:
           cache-dependency-path: money_talk_front/package-lock.json
       - run: npm ci --ignore-scripts
       - name: Navigateur Playwright (chromium)
-        run: npx playwright install --with-deps chromium
+        # Binaire local (version figée par package-lock.json), pas de npx
+        run: ./node_modules/.bin/playwright install --with-deps chromium
       - name: Tests E2E (Vite + mock Prism du contrat)
         run: npm run test:e2e
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -284,11 +285,12 @@ jobs:
       - name: Smoke tests (front, Swagger, parcours authentifié via /api)
         run: |
           check() {
+            local url="$1"
             for i in $(seq 1 20); do
-              if curl -fsS -o /dev/null "$1"; then echo "OK  $1"; return 0; fi
+              if curl -fsS -o /dev/null "$url"; then echo "OK  $url"; return 0; fi
               sleep 2
             done
-            echo "::error::$1 ne répond pas"; return 1
+            echo "::error::$url ne répond pas"; return 1
           }
           status() { curl -s -o /dev/null -w "%{http_code}" "$@"; }
           expect() { [ "$1" = "$2" ] || { echo "::error::$3 : attendu $2, reçu $1"; exit 1; }; echo "OK  $3 ($1)"; }
