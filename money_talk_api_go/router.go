@@ -18,9 +18,8 @@ func serverPort() string {
 }
 
 // setupRouter déclare toutes les routes de l'API.
-func setupRouter() *gin.Engine {
+func setupRouter(store transactions.Store) *gin.Engine {
 	r := gin.Default()
-	r.GET("/transactions", transactions.GetTransactions)
-	r.GET("/transactions/:id", transactions.GetTransactionByID)
+	transactions.NewHandler(store).Register(r)
 	return r
 }

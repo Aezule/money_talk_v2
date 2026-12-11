@@ -12,7 +12,8 @@ const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' 
 
 export const formatCents = (cents: number) => eur.format(cents / 100)
 
-export const signedAmount = (t: Transaction) =>
-  t.type === 'expense' ? -(t.amount ?? 0) : (t.amount ?? 0)
+type Signed = Pick<Transaction, 'amount' | 'type'>
 
-export const balance = (ts: Transaction[]) => ts.reduce((sum, t) => sum + signedAmount(t), 0)
+export const signedAmount = (t: Signed) => (t.type === 'expense' ? -t.amount : t.amount)
+
+export const balance = (ts: Signed[]) => ts.reduce((sum, t) => sum + signedAmount(t), 0)

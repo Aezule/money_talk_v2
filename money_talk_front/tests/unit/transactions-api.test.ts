@@ -21,11 +21,11 @@ describe('api transactions', () => {
     const fakeFetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ID: '1' }), { status: 201 }))
     vi.stubGlobal('fetch', fakeFetch)
 
-    await createTransaction({ description: 'Courses', amount: 1200, type: 'expense' })
+    await createTransaction({ description: 'Courses', amount: 1200, type: 'expense', date: '2026-10-29T12:00:00.000Z' })
 
     const options = fakeFetch.mock.calls[0][1]
     expect(options.method).toBe('POST')
-    expect(options.body).toBe('{"description":"Courses","amount":1200,"type":"expense"}')
+    expect(options.body).toBe('{"description":"Courses","amount":1200,"type":"expense","date":"2026-10-29T12:00:00.000Z"}')
   })
 
   it('deleteTransaction envoie un DELETE', async () => {
