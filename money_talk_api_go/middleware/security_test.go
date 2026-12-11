@@ -134,6 +134,15 @@ func TestLimitBody(t *testing.T) {
 	if w := serve(r, http.MethodPost, "", "", "123456789"); w.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("corps trop gros accepté : %d", w.Code)
 	}
+
+	// Corps sans Content-Length (chunked) : la lecture est coupée à la limite.
+	req := httptest.NewRequest(http.MethodPost, "/ping", io.NopCloser(strings.NewReader("123456789")))
+	req.ContentLength = -1
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("corps chunked trop gros accepté : %d", w.Code)
+	}
 }
 
 func TestParseOrigins(t *testing.T) {

@@ -101,6 +101,15 @@ CVE ──────┴─▶ Front · Lint ─▶ Front · Test ─┐
 | **Headers** | `nosniff`, `X-Frame-Options: DENY` et `frame-ancestors 'none'` (anti-clickjacking), `Referrer-Policy`, `Permissions-Policy`, HSTS, `Cache-Control: no-store` sur l'API. |
 | **Divers** | Corps de requête limités à 1 Mo. Erreurs internes jamais détaillées. Images Docker non-root (`distroless`, `nginx-unprivileged`). Secrets et CVE contrôlés en CI. |
 
+
+### Tests de sécurité
+
+| Niveau | Où | Ce qui est vérifié |
+|---|---|---|
+| API, bout en bout | `money_talk_api_go/security_test.go` | Toutes les routes non publiques exigent une session, IDOR, mass assignment, cookie durci, révocation à la déconnexion, rotation du jeton, jeton falsifié, énumération de comptes, bruteforce, CSRF (Origin, Sec-Fetch-Site, formulaires), CORS, injection NoSQL, XSS stockée, en-têtes, taille des corps. |
+| Front | `money_talk_front/tests/security/` (`npm run test:security`) | Payloads XSS rendus en texte, interdiction statique de `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `localStorage`, `document.cookie`…, CSP et en-têtes identiques entre `render.yaml` et `nginx.conf`. |
+| E2E | `money_talk_front/tests/e2e/auth.spec.ts` | Cookie `HttpOnly` et `SameSite=Strict`, absent de `document.cookie`. |
+| DAST | CI, job Docker · Compose | OWASP ZAP : scan passif du front et scan actif de l'API à partir du contrat. Les règles critiques (`.zap/rules.tsv`) bloquent la CI. Rapports en artefact `zap-reports`. |
 ## Contribuer
 
 - Une branche par sujet, avec une PR vers `main` et une CI verte.

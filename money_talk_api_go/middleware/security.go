@@ -119,9 +119,17 @@ func sameHost(origin, host string) bool {
 	return err == nil && u.Host != "" && u.Host == host
 }
 
-// LimitBody plafonne la taille des corps de requête.
+// LimitBody plafonne la taille des corps de requête : 413 d'emblée si Content-Length dépasse
+// la limite, et lecture coupée à maxBytes sinon (corps envoyé en chunked).
 func LimitBody(maxBytes int64) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if c.Request.ContentLength > maxBytes {
+			c.AbortWithStatusJSON(http.StatusRequestEntityTooLarge, gin.H{
+				"statusCode": http.StatusRequestEntityTooLarge,
+				"message":    "request body too large",
+			})
+			return
+		}
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
 		c.Next()
 	}
