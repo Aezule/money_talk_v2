@@ -281,7 +281,7 @@ jobs:
         run: docker compose build
       - name: Démarrage de la stack
         run: docker compose up -d --wait --wait-timeout 120
-      - name: Smoke tests (front, API via /api, Swagger)
+      - name: Smoke tests (front, Swagger, parcours authentifié via /api)
         run: |
           check() {
             for i in $(seq 1 20); do
@@ -290,14 +290,26 @@ jobs:
             done
             echo "::error::$1 ne répond pas"; return 1
           }
+          status() { curl -s -o /dev/null -w "%{http_code}" "$@"; }
+          expect() { [ "$1" = "$2" ] || { echo "::error::$3 : attendu $2, reçu $1"; exit 1; }; echo "OK  $3 ($1)"; }
+          api=http://localhost:8080/api
+          json=(-H "Content-Type: application/json" -H "Origin: http://localhost:8080")
+
           check http://localhost:8080/
-          check http://localhost:8080/api/transactions
           check http://localhost:8081/docs
           check http://localhost:8081/openapi.yaml
-          count=$(curl -fsS http://localhost:8080/api/transactions | jq length)
-          echo "Transactions de démo : $count"
-          test "$count" -ge 1
           curl -fsSI http://localhost:8080/ | grep -i '^content-security-policy:'
+
+          expect "$(status $api/transactions)" 401 "transactions sans session"
+          expect "$(status -X POST "${json[@]}" -c jar -d '{"email":"ci@example.com","password":"azertyuiop","firstName":"CI","lastName":"Bot"}' $api/auth/register)" 201 "inscription"
+          grep -q "mt_session" jar
+          expect "$(status -b jar $api/auth/me)" 200 "utilisateur connecté"
+          expect "$(status -X POST "${json[@]}" -b jar -d '{"amount":1200,"type":"expense","date":"2026-12-01T12:00:00Z","description":"smoke"}' $api/transactions)" 201 "création"
+          count=$(curl -fsS -b jar $api/transactions | jq length)
+          expect "$count" 1 "liste de ses transactions"
+          expect "$(status -X POST -H "Content-Type: application/json" -H "Origin: https://evil.example" -b jar $api/auth/logout)" 403 "écriture cross-site"
+          expect "$(status -X POST "${json[@]}" -b jar -c jar $api/auth/logout)" 204 "déconnexion"
+          expect "$(status -b jar $api/auth/me)" 401 "session fermée"
       - name: Logs en cas d'échec
         if: failure()
         run: docker compose logs

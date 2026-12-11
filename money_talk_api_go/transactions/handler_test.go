@@ -18,6 +18,8 @@ import (
 // Tests unitaires du handler : le store est remplacé par une implémentation en mémoire.
 
 const (
+	testUser  = "user-1"
+	otherUser = "user-2"
 	knownID   = "6ae352026d8d526402e487b5"
 	unknownID = "6ae352026d8d526402e487ff"
 	validBody = `{"amount":1200,"type":"expense","date":"2026-10-29T12:00:00Z","description":"Courses","isRecurring":true}`
@@ -38,25 +40,25 @@ func newMemoryStore(items ...domain.Transaction) *memoryStore {
 	return s
 }
 
-func (s *memoryStore) List(_ context.Context, onlyRecurring bool) ([]domain.Transaction, error) {
+func (s *memoryStore) List(_ context.Context, userID string, onlyRecurring bool) ([]domain.Transaction, error) {
 	if s.err != nil {
 		return nil, s.err
 	}
 	out := []domain.Transaction{}
 	for _, t := range s.items {
-		if !onlyRecurring || t.IsRecurring {
+		if t.UserID == userID && (!onlyRecurring || t.IsRecurring) {
 			out = append(out, t)
 		}
 	}
 	return out, nil
 }
 
-func (s *memoryStore) Get(_ context.Context, id string) (domain.Transaction, error) {
+func (s *memoryStore) Get(_ context.Context, userID, id string) (domain.Transaction, error) {
 	if s.err != nil {
 		return domain.Transaction{}, s.err
 	}
 	t, ok := s.items[id]
-	if !ok {
+	if !ok || t.UserID != userID {
 		return t, ErrNotFound
 	}
 	return t, nil
@@ -70,12 +72,12 @@ func (s *memoryStore) Create(_ context.Context, t domain.Transaction) error {
 	return nil
 }
 
-func (s *memoryStore) Update(_ context.Context, id string, in domain.TransactionInput, updatedAt time.Time) (domain.Transaction, error) {
+func (s *memoryStore) Update(_ context.Context, userID, id string, in domain.TransactionInput, updatedAt time.Time) (domain.Transaction, error) {
 	if s.err != nil {
 		return domain.Transaction{}, s.err
 	}
 	t, ok := s.items[id]
-	if !ok {
+	if !ok || t.UserID != userID {
 		return t, ErrNotFound
 	}
 	in.ApplyTo(&t)
@@ -84,11 +86,11 @@ func (s *memoryStore) Update(_ context.Context, id string, in domain.Transaction
 	return t, nil
 }
 
-func (s *memoryStore) Delete(_ context.Context, id string) error {
+func (s *memoryStore) Delete(_ context.Context, userID, id string) error {
 	if s.err != nil {
 		return s.err
 	}
-	if _, ok := s.items[id]; !ok {
+	if t, ok := s.items[id]; !ok || t.UserID != userID {
 		return ErrNotFound
 	}
 	delete(s.items, id)
@@ -96,14 +98,27 @@ func (s *memoryStore) Delete(_ context.Context, id string) error {
 }
 
 func sample(id string, recurring bool) domain.Transaction {
-	return domain.Transaction{ID: id, Amount: 100, Type: "expense", Description: "test", IsRecurring: recurring}
+	return domain.Transaction{ID: id, UserID: testUser, Amount: 100, Type: "expense", Description: "test", IsRecurring: recurring}
+}
+
+func owner(userID string) func(*gin.Context) string {
+	return func(*gin.Context) string { return userID }
 }
 
 func do(t *testing.T, store Store, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
+	return doAs(t, testUser, store, method, path, body)
+}
+
+// doAs simule une requête de l'utilisateur userID (la session est vérifiée par auth.RequireAuth,
+// testé dans le package auth).
+func doAs(t *testing.T, userID string, store Store, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	NewHandler(store).Register(r)
+	h := NewHandler(store)
+	h.userID = owner(userID)
+	h.Register(r)
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -196,7 +211,7 @@ func TestCreate(t *testing.T) {
 	w := do(t, store, http.MethodPost, "/transactions", validBody)
 	expectStatus(t, w, http.StatusCreated)
 	got := decode[domain.Transaction](t, w)
-	if got.ID == "" || got.UserID != demoUserID || got.Amount != 1200 || !got.IsRecurring {
+	if got.ID == "" || got.UserID != testUser || got.Amount != 1200 || !got.IsRecurring {
 		t.Fatalf("transaction créée inattendue : %+v", got)
 	}
 	if got.CreatedAt.IsZero() || !got.CreatedAt.Equal(got.UpdatedAt) {
@@ -277,5 +292,27 @@ func TestStoreFailure(t *testing.T) {
 				t.Fatal("le détail de l'erreur interne ne doit pas fuiter")
 			}
 		})
+	}
+}
+
+// Un utilisateur ne voit ni ne modifie jamais les transactions d'un autre (pas d'IDOR) :
+// elles lui apparaissent comme inexistantes.
+func TestOtherUsersTransactionsAreInvisible(t *testing.T) {
+	store := newMemoryStore(sample(knownID, true))
+
+	w := doAs(t, otherUser, store, http.MethodGet, "/transactions", "")
+	expectStatus(t, w, http.StatusOK)
+	if got := decode[[]domain.Transaction](t, w); len(got) != 0 {
+		t.Fatalf("la liste ne doit contenir que ses propres transactions, reçu %+v", got)
+	}
+	w = doAs(t, otherUser, store, http.MethodGet, "/transactions/recurring", "")
+	if got := decode[[]domain.Transaction](t, w); len(got) != 0 {
+		t.Fatalf("idem pour les récurrentes, reçu %+v", got)
+	}
+	expectError(t, doAs(t, otherUser, store, http.MethodGet, "/transactions/"+knownID, ""), http.StatusNotFound)
+	expectError(t, doAs(t, otherUser, store, http.MethodPut, "/transactions/"+knownID, validBody), http.StatusNotFound)
+	expectError(t, doAs(t, otherUser, store, http.MethodDelete, "/transactions/"+knownID, ""), http.StatusNotFound)
+	if store.items[knownID].Description != "test" {
+		t.Fatal("la transaction d'un autre utilisateur ne doit pas être modifiée")
 	}
 }
