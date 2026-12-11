@@ -15,6 +15,9 @@ services:
         value: release
       - key: MONGODB_URI 
         sync: false
+      # Origines autorisées par le CORS de l'API (le front passe par la réécriture /api, même origine)
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://money-talk-front.onrender.com
 
   # ── Front Vite / React (site statique) ─────────────────────────────────────
   - type: web
@@ -37,3 +40,17 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+    # En-têtes de sécurité du front : CSP stricte (aucun script/style inline dans le build Vite)
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()

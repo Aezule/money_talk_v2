@@ -2,6 +2,8 @@ package main
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"reflect"
 	"testing"
 )
 
@@ -16,6 +18,17 @@ func TestServerPort_FromEnv(t *testing.T) {
 	t.Setenv("PORT", "10000")
 	if got := serverPort(); got != "10000" {
 		t.Fatalf("attendu %q, reçu %q", "10000", got)
+	}
+}
+
+func TestAllowedOrigins(t *testing.T) {
+	t.Setenv("CORS_ALLOWED_ORIGINS", "")
+	if got := allowedOrigins(); !reflect.DeepEqual(got, []string{defaultAllowedOrigins}) {
+		t.Fatalf("défaut : reçu %v", got)
+	}
+	t.Setenv("CORS_ALLOWED_ORIGINS", "https://a.example, https://b.example")
+	if got := allowedOrigins(); !reflect.DeepEqual(got, []string{"https://a.example", "https://b.example"}) {
+		t.Fatalf("depuis l'environnement : reçu %v", got)
 	}
 }
 
@@ -35,5 +48,29 @@ func TestSetupRouter_Routes(t *testing.T) {
 		if !registered[route] {
 			t.Errorf("route manquante : %s", route)
 		}
+	}
+}
+
+func TestSetupRouter_Protections(t *testing.T) {
+	t.Setenv("CORS_ALLOWED_ORIGINS", "")
+	r := setupRouter(nil)
+
+	preflight := httptest.NewRequest(http.MethodOptions, "/transactions", nil)
+	preflight.Header.Set("Origin", defaultAllowedOrigins)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, preflight)
+	if w.Code != http.StatusNoContent || w.Header().Get("Access-Control-Allow-Origin") != defaultAllowedOrigins {
+		t.Fatalf("preflight CORS : %d %v", w.Code, w.Header())
+	}
+	if w.Header().Get("Content-Security-Policy") == "" {
+		t.Fatal("en-têtes de sécurité absents")
+	}
+
+	form := httptest.NewRequest(http.MethodPost, "/transactions", nil)
+	form.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, form)
+	if w.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("un POST de formulaire doit être refusé (415), reçu %d", w.Code)
 	}
 }
