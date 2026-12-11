@@ -31,28 +31,27 @@ export default function App() {
   }
 
   return (
-    <main>
-      <h1>Money Talk</h1>
-      {error && (
-        <p role="alert" className="error">
-          Erreur : {error}
-        </p>
-      )}
-      {user === undefined && <p>Chargement…</p>}
-      {user === null && (
-        <AuthForm
-          onAuthenticated={(u) => {
-            setError(null)
-            setUser(u)
-          }}
-        />
-      )}
-      {user && (
-        <>
-          <UserBar user={user} onLogout={handleLogout} />
-          <Dashboard onUnauthorized={() => setUser(null)} />
-        </>
-      )}
-    </main>
+    <>
+      {/* Hors de <main> pour garder le rôle « banner » (repère d'accessibilité). */}
+      {user && <UserBar user={user} onLogout={handleLogout} />}
+      <main>
+        <h1>Money Talk</h1>
+        {error && (
+          <p role="alert" className="error">
+            Erreur : {error}
+          </p>
+        )}
+        {user === undefined && <p>Chargement…</p>}
+        {user === null && (
+          <AuthForm
+            onAuthenticated={(u) => {
+              setError(null)
+              setUser(u)
+            }}
+          />
+        )}
+        {user && <Dashboard onUnauthorized={() => setUser(null)} />}
+      </main>
+    </>
   )
 }

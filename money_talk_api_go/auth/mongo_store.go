@@ -24,16 +24,17 @@ func NewMongoStore(db *mongo.Database) *MongoStore {
 // EnsureIndexes crée les index : e-mail et id uniques, jeton unique et suppression automatique
 // des sessions expirées (index TTL).
 func (s *MongoStore) EnsureIndexes(ctx context.Context) error {
-	unique := options.Index().SetUnique(true)
+	// Une instance d'options par index : le driver y inscrit le nom généré de l'index.
+	unique := func() *options.IndexOptions { return options.Index().SetUnique(true) }
 	_, err := s.users.Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{Keys: bson.D{{Key: "email", Value: 1}}, Options: unique},
-		{Keys: bson.D{{Key: "id", Value: 1}}, Options: unique},
+		{Keys: bson.D{{Key: "email", Value: 1}}, Options: unique()},
+		{Keys: bson.D{{Key: "id", Value: 1}}, Options: unique()},
 	})
 	if err != nil {
 		return err
 	}
 	_, err = s.sessions.Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{Keys: bson.D{{Key: "tokenHash", Value: 1}}, Options: unique},
+		{Keys: bson.D{{Key: "tokenHash", Value: 1}}, Options: unique()},
 		{Keys: bson.D{{Key: "expiresAt", Value: 1}}, Options: options.Index().SetExpireAfterSeconds(0)},
 	})
 	return err

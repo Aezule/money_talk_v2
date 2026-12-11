@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"net/http"
+	"net/mail"
 	"strings"
 	"time"
 
@@ -45,7 +46,7 @@ type Handler struct {
 }
 
 type registerInput struct {
-	Email     string `json:"email" binding:"required,email,max=254"`
+	Email     string `json:"email" binding:"required,max=254"`
 	Password  string `json:"password" binding:"required,min=8"`
 	FirstName string `json:"firstName" binding:"required,max=100"`
 	LastName  string `json:"lastName" binding:"required,max=100"`
@@ -136,7 +137,7 @@ func (h *Handler) currentSession(c *gin.Context) (domain.Session, error) {
 
 func (h *Handler) register(c *gin.Context) {
 	var in registerInput
-	if err := c.ShouldBindJSON(&in); err != nil || len(in.Password) > maxPasswordBytes {
+	if err := c.ShouldBindJSON(&in); err != nil || len(in.Password) > maxPasswordBytes || !validEmail(in.Email) {
 		abort(c, http.StatusBadRequest, "invalid registration data")
 		return
 	}
@@ -249,4 +250,12 @@ func (h *Handler) setCookie(c *gin.Context, value string, maxAge int) {
 
 func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
+}
+
+// validEmail vérifie l'adresse une fois normalisée (les espaces saisis autour sont tolérés) et
+// refuse les formes « Nom <adresse> ».
+func validEmail(email string) bool {
+	normalized := normalizeEmail(email)
+	addr, err := mail.ParseAddress(normalized)
+	return err == nil && addr.Address == normalized
 }
