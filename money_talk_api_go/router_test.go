@@ -21,12 +21,16 @@ func TestServerPort_FromEnv(t *testing.T) {
 
 func TestSetupRouter_Routes(t *testing.T) {
 	registered := map[string]bool{}
-	for _, route := range setupRouter().Routes() {
+	for _, route := range setupRouter(nil).Routes() {
 		registered[route.Method+" "+route.Path] = true
 	}
 	for _, route := range []string{
 		http.MethodGet + " /transactions",
+		http.MethodPost + " /transactions",
+		http.MethodGet + " /transactions/recurring",
 		http.MethodGet + " /transactions/:id",
+		http.MethodPut + " /transactions/:id",
+		http.MethodDelete + " /transactions/:id",
 	} {
 		if !registered[route] {
 			t.Errorf("route manquante : %s", route)

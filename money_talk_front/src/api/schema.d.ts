@@ -158,6 +158,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
+                /** @description Identifiant hexadécimal de 24 caractères */
                 id: string;
             };
             cookie?: never;
@@ -168,6 +169,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
+                    /** @description Identifiant hexadécimal de 24 caractères */
                     id: string;
                 };
                 cookie?: never;
@@ -183,6 +185,7 @@ export interface paths {
                         "application/json": components["schemas"]["Transaction"];
                     };
                 };
+                400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
             };
@@ -193,6 +196,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
+                    /** @description Identifiant hexadécimal de 24 caractères */
                     id: string;
                 };
                 cookie?: never;
@@ -224,6 +228,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
+                    /** @description Identifiant hexadécimal de 24 caractères */
                     id: string;
                 };
                 cookie?: never;
@@ -237,6 +242,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
             };
@@ -253,18 +259,21 @@ export interface components {
         TransactionInput: {
             /** @example 7c9e6679-7425-40de-944b-e07fc1f90ae7 */
             categoryId?: string;
-            /** @example 1200 */
-            amount?: number;
+            /**
+             * @description Montant en centimes, strictement positif
+             * @example 1200
+             */
+            amount: number;
             /**
              * @example expense
              * @enum {string}
              */
-            type?: "expense" | "income";
+            type: "expense" | "income";
             /**
              * Format: date-time
              * @example 2026-10-29T12:00:00.000Z
              */
-            date?: string;
+            date: string;
             /** @example Courses */
             description?: string;
             /** @example false */

@@ -1,21 +1,22 @@
 package main
 
-func whenServerStarting(port string) {
-	println("-----------------------------")
-	println("Starting server on port " + port + "...")
-	println("-----------------------------")
+import (
+	mongoConnect "github.com/aezule/money_talk_Go/repository/mongo"
+	"github.com/aezule/money_talk_Go/transactions"
+)
 
-	println("Available endpoints:")
-	println("GET /transactions - Get all transactions")
-	println("GET /transactions/:id - Get a transaction by ID")
-	println("-----------------------------")
-}
+const databaseName = "moneytalks"
 
 func main() {
-	r := setupRouter()
+	client, err := mongoConnect.ConnectToMongoDB()
+	if err != nil {
+		panic(err)
+	}
+	store := transactions.NewMongoStore(client.Database(databaseName).Collection("transactions"))
+
 	port := serverPort()
-	whenServerStarting(port)
-	if err := r.Run(":" + port); err != nil {
+	println("Starting server on port " + port + " (routes : voir openapi.yaml)")
+	if err := setupRouter(store).Run(":" + port); err != nil {
 		panic(err)
 	}
 }

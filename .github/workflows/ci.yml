@@ -178,22 +178,9 @@ jobs:
         with:
           go-version-file: money_talk_api_go/go.mod
           cache-dependency-path: money_talk_api_go/go.sum
-      - name: Seed MongoDB
-        run: |
-          docker exec ${{ job.services.mongo.id }} mongosh moneytalks --quiet --eval '
-            db.transactions.insertOne({
-              _id: ObjectId("6ae352026d8d526402e487b5"),
-              id: "6ae352026d8d526402e487b5",
-              userId: "ci-user",
-              amount: 1234,
-              type: "expense",
-              date: new Date(),
-              description: "transaction de test CI",
-              isRecurring: false,
-              createdAt: new Date(),
-              updatedAt: new Date()
-            })'
-      - name: Tests + couverture
+      - name: Tests unitaires + intégration (Mongo) + couverture
+        env:
+          MONGODB_URI: mongodb://localhost:27017
         run: go test -coverprofile=coverage.out ./...
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

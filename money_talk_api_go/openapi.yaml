@@ -95,8 +95,10 @@ paths:
       - name: id
         in: path
         required: true
+        description: Identifiant hexadécimal de 24 caractères
         schema:
           type: string
+          pattern: '^[0-9a-f]{24}$'
     get:
       summary: Recupère une transaction
       responses:
@@ -106,6 +108,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Transaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -136,6 +140,8 @@ paths:
       responses:
         '200':
           description: Supprimée
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -150,12 +156,15 @@ components:
   schemas:
     TransactionInput:
       type: object
+      required: [amount, type, date]
       properties:
         categoryId:
           type: string
           example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
         amount:
-          type: number
+          type: integer
+          description: Montant en centimes, strictement positif
+          minimum: 1
           example: 1200
         type:
           type: string
@@ -167,6 +176,7 @@ components:
           example: '2026-10-29T12:00:00.000Z'
         description:
           type: string
+          maxLength: 255
           example: Courses
         isRecurring:
           type: boolean
