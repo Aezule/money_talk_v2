@@ -44,6 +44,8 @@ func TestSetupRouter_Routes(t *testing.T) {
 		http.MethodGet + " /transactions/:id",
 		http.MethodPut + " /transactions/:id",
 		http.MethodDelete + " /transactions/:id",
+		http.MethodGet + " /openapi.yaml",
+		http.MethodGet + " /docs",
 	} {
 		if !registered[route] {
 			t.Errorf("route manquante : %s", route)
