@@ -1,36 +1,21 @@
 package main
 
-import (
-	"os"
-
-	"github.com/aezule/money_talk_Go/transactions"
-	"github.com/gin-gonic/gin"
-)
-
-func whenServerStarting() {
-	println("Connected to MongoDB!")
-
+func whenServerStarting(port string) {
 	println("-----------------------------")
-	println("Starting server on port 8080...")
+	println("Starting server on port " + port + "...")
 	println("-----------------------------")
 
 	println("Available endpoints:")
 	println("GET /transactions - Get all transactions")
 	println("GET /transactions/:id - Get a transaction by ID")
 	println("-----------------------------")
-
 }
 
 func main() {
-	r := gin.Default()
-
-	whenServerStarting()
-
-	r.GET("/transactions", transactions.GetTransactions)
-	r.GET("/transactions/:id", transactions.GetTransactionByID)
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	r := setupRouter()
+	port := serverPort()
+	whenServerStarting(port)
+	if err := r.Run(":" + port); err != nil {
+		panic(err)
 	}
-	r.Run(":" + port)
 }
