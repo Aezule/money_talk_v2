@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createTransaction, deleteTransaction, listTransactions } from '../../src/api/transactions'
+import { createTransaction, deleteTransaction, listTransactions, transactionPath } from '../../src/api/transactions'
+
+const VALID_ID = '6b0019506723ec33747c6296'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -32,9 +34,9 @@ describe('api transactions', () => {
     const fakeFetch = vi.fn().mockResolvedValue(new Response(null, { status: 200 }))
     vi.stubGlobal('fetch', fakeFetch)
 
-    await deleteTransaction('123')
+    await deleteTransaction(VALID_ID)
 
-    expect(fakeFetch.mock.calls[0][0]).toBe('http://localhost:3000/api/transactions/123')
+    expect(fakeFetch.mock.calls[0][0]).toBe(`http://localhost:3000/api/transactions/${VALID_ID}`)
     expect(fakeFetch.mock.calls[0][1].method).toBe('DELETE')
   })
 
@@ -42,6 +44,17 @@ describe('api transactions', () => {
     const body = JSON.stringify({ statusCode: 404, message: 'Transaction not found' })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 404 })))
 
-    await expect(deleteTransaction('123')).rejects.toThrow('Transaction not found')
+    await expect(deleteTransaction(VALID_ID)).rejects.toThrow('Transaction not found')
+  })
+
+  it('refuse un identifiant invalide sans appeler l api', async () => {
+    const fakeFetch = vi.fn()
+    vi.stubGlobal('fetch', fakeFetch)
+
+    for (const id of ['123', '../admin', 'https://evil.example', `${VALID_ID}?x=1`]) {
+      expect(() => transactionPath(id)).toThrow('Identifiant de transaction invalide')
+    }
+    await expect(deleteTransaction('../admin')).rejects.toThrow('Identifiant de transaction invalide')
+    expect(fakeFetch).not.toHaveBeenCalled()
   })
 })

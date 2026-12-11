@@ -6,8 +6,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import App from '../../src/App'
 
 const transactions = [
-  { ID: '1', description: 'Salaire', amount: 250000, type: 'income', date: '2026-10-28T09:00:00.000Z' },
-  { ID: '2', description: 'Loyer', amount: 85000, type: 'expense', date: '2026-10-27T08:00:00.000Z' },
+  { ID: '6b0019506723ec33747c6201', description: 'Salaire', amount: 250000, type: 'income', date: '2026-10-28T09:00:00.000Z' },
+  { ID: '6b0019506723ec33747c6202', description: 'Loyer', amount: 85000, type: 'expense', date: '2026-10-27T08:00:00.000Z' },
 ]
 
 const server = setupServer(
@@ -16,7 +16,7 @@ const server = setupServer(
   }),
   http.post('*/api/transactions', async ({ request }) => {
     const body = (await request.json()) as object
-    return HttpResponse.json({ ID: '3', ...body }, { status: 201 })
+    return HttpResponse.json({ ID: '6b0019506723ec33747c6203', ...body }, { status: 201 })
   }),
   http.delete('*/api/transactions/:id', () => {
     return new HttpResponse(null, { status: 200 })
