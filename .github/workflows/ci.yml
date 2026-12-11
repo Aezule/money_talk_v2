@@ -321,7 +321,9 @@ jobs:
       # .zap/rules.tsv marquées FAIL bloquent la CI.
       - name: OWASP ZAP · front (baseline)
         run: |
-          mkdir -p zap && chmod 777 zap && cp .zap/rules.tsv zap/
+          # Le conteneur ZAP tourne avec l'utilisateur zap (uid 1000) : on lui donne le dossier,
+          # sans ouvrir l'écriture à tous.
+          mkdir -p zap && cp .zap/rules.tsv zap/ && sudo chown -R 1000:1000 zap
           docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
             zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
             zap-baseline.py -t http://localhost:8080 -c rules.tsv -I -r front.html -J front.json
