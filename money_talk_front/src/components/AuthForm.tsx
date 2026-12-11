@@ -14,7 +14,7 @@ const MESSAGES: Record<number, string> = {
 const describe = (e: unknown) =>
   e instanceof ApiError ? (MESSAGES[e.status] ?? e.message) : 'Service indisponible, réessayez plus tard.'
 
-export function AuthForm({ onAuthenticated }: Props) {
+export function AuthForm({ onAuthenticated }: Readonly<Props>) {
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')

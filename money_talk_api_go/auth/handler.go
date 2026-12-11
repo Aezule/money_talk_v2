@@ -18,6 +18,9 @@ import (
 // d'un XSS), Secure et SameSite=Strict (jamais envoyé par une requête venant d'un autre site).
 const CookieName = "mt_session"
 
+// errInternal est le seul message renvoyé sur une erreur interne : aucun détail ne fuit.
+const errInternal = "internal error"
+
 const userIDKey = "auth.userID"
 
 // bcrypt ignore tout au-delà de 72 octets : on refuse plutôt que de tronquer en silence.
@@ -76,7 +79,12 @@ func NewHandler(store Store, cfg Config) *Handler {
 	}
 	// Hash factice comparé quand l'e-mail est inconnu : la réponse prend le même temps
 	// qu'un mauvais mot de passe, ce qui évite de deviner les comptes existants.
-	dummy, err := bcrypt.GenerateFromPassword([]byte("timing-equalizer"), cfg.BcryptCost)
+	// Il est dérivé d'une valeur aléatoire : aucun mot de passe ne peut lui correspondre.
+	randomValue, _, err := newSessionToken()
+	if err != nil {
+		panic(err)
+	}
+	dummy, err := bcrypt.GenerateFromPassword([]byte(randomValue), cfg.BcryptCost)
 	if err != nil {
 		panic(err)
 	}
@@ -107,7 +115,7 @@ func (h *Handler) RequireAuth() gin.HandlerFunc {
 			abort(c, http.StatusUnauthorized, "authentication required")
 			return
 		case err != nil:
-			abort(c, http.StatusInternalServerError, "internal error")
+			abort(c, http.StatusInternalServerError, errInternal)
 			return
 		}
 		c.Set(userIDKey, session.UserID)
@@ -143,7 +151,7 @@ func (h *Handler) register(c *gin.Context) {
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), h.cfg.BcryptCost)
 	if err != nil {
-		abort(c, http.StatusInternalServerError, "internal error")
+		abort(c, http.StatusInternalServerError, errInternal)
 		return
 	}
 	u := domain.User{MongoID: primitive.NewObjectID(), PasswordHash: hash, CreatedAt: h.now().UTC()}
@@ -157,7 +165,7 @@ func (h *Handler) register(c *gin.Context) {
 	case errors.Is(err, ErrEmailTaken):
 		abort(c, http.StatusConflict, "email already registered")
 	case err != nil:
-		abort(c, http.StatusInternalServerError, "internal error")
+		abort(c, http.StatusInternalServerError, errInternal)
 	default:
 		h.startSession(c, u, http.StatusCreated)
 	}
@@ -176,7 +184,7 @@ func (h *Handler) login(c *gin.Context) {
 	}
 	u, err := h.store.UserByEmail(c.Request.Context(), email)
 	if err != nil && !errors.Is(err, ErrNotFound) {
-		abort(c, http.StatusInternalServerError, "internal error")
+		abort(c, http.StatusInternalServerError, errInternal)
 		return
 	}
 	hash := h.dummyHash
@@ -195,7 +203,7 @@ func (h *Handler) login(c *gin.Context) {
 func (h *Handler) logout(c *gin.Context) {
 	if token, err := c.Cookie(CookieName); err == nil && token != "" {
 		if err := h.store.DeleteSession(c.Request.Context(), hashToken(token)); err != nil {
-			abort(c, http.StatusInternalServerError, "internal error")
+			abort(c, http.StatusInternalServerError, errInternal)
 			return
 		}
 	}
@@ -209,7 +217,7 @@ func (h *Handler) me(c *gin.Context) {
 	case errors.Is(err, ErrNotFound):
 		abort(c, http.StatusUnauthorized, "authentication required")
 	case err != nil:
-		abort(c, http.StatusInternalServerError, "internal error")
+		abort(c, http.StatusInternalServerError, errInternal)
 	default:
 		c.JSON(http.StatusOK, u)
 	}
@@ -223,13 +231,13 @@ func (h *Handler) startSession(c *gin.Context, u domain.User, status int) {
 	}
 	token, tokenHash, err := newSessionToken()
 	if err != nil {
-		abort(c, http.StatusInternalServerError, "internal error")
+		abort(c, http.StatusInternalServerError, errInternal)
 		return
 	}
 	now := h.now().UTC()
 	session := domain.Session{TokenHash: tokenHash, UserID: u.ID, CreatedAt: now, ExpiresAt: now.Add(h.cfg.SessionTTL)}
 	if err := h.store.CreateSession(c.Request.Context(), session); err != nil {
-		abort(c, http.StatusInternalServerError, "internal error")
+		abort(c, http.StatusInternalServerError, errInternal)
 		return
 	}
 	h.setCookie(c, token, int(h.cfg.SessionTTL.Seconds()))

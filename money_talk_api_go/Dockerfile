@@ -4,6 +4,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY *.go openapi.yaml ./
+COPY auth ./auth
 COPY domain ./domain
 COPY middleware ./middleware
 COPY repository ./repository
