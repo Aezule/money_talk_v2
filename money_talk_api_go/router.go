@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 
+	"github.com/aezule/money_talk_Go/auth"
 	"github.com/aezule/money_talk_Go/middleware"
 	"github.com/aezule/money_talk_Go/transactions"
 	"github.com/gin-gonic/gin"
@@ -33,7 +34,10 @@ func allowedOrigins() []string {
 }
 
 // setupRouter déclare toutes les routes de l'API derrière les protections HTTP communes.
-func setupRouter(store transactions.Store) *gin.Engine {
+// Seuls /docs, /openapi.yaml et /auth/register|login|logout sont publics : le reste exige
+// une session (auth.RequireAuth).
+func setupRouter(store transactions.Store, accounts auth.Store) *gin.Engine {
+	origins := allowedOrigins()
 	r := gin.New()
 	if err := r.SetTrustedProxies(nil); err != nil {
 		panic(err)
@@ -42,11 +46,16 @@ func setupRouter(store transactions.Store) *gin.Engine {
 		gin.Logger(),
 		gin.Recovery(),
 		middleware.SecurityHeaders(),
-		middleware.CORS(allowedOrigins()),
+		middleware.CORS(origins),
+		middleware.CheckOrigin(origins),
 		middleware.RequireJSON(),
 		middleware.LimitBody(maxBodyBytes),
 	)
 	registerDocs(r)
-	transactions.NewHandler(store).Register(r)
+
+	authHandler := auth.NewHandler(accounts, auth.Config{})
+	protected := r.Group("/", authHandler.RequireAuth())
+	authHandler.Register(r, protected)
+	transactions.NewHandler(store).Register(protected)
 	return r
 }

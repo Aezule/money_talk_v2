@@ -4,6 +4,7 @@ package middleware
 import (
 	"mime"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -84,9 +85,51 @@ func RequireJSON() gin.HandlerFunc {
 	}
 }
 
-// LimitBody plafonne la taille des corps de requête.
+// CheckOrigin refuse (403) toute requête d'écriture émise depuis une page d'un autre site.
+// Le navigateur envoie toujours l'en-tête Origin sur un POST/PUT/DELETE : seule une origine de
+// la liste blanche (ou l'API elle-même, ex. Swagger UI) est admise. Sans Origin (client non navigateur), Sec-Fetch-Site sert de repli.
+// C'est la défense CSRF en profondeur, en plus du cookie SameSite=Strict et de RequireJSON.
+func CheckOrigin(allowedOrigins []string) gin.HandlerFunc {
+	allowed := make(map[string]bool, len(allowedOrigins))
+	for _, origin := range allowedOrigins {
+		allowed[origin] = true
+	}
+	return func(c *gin.Context) {
+		switch c.Request.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			c.Next()
+			return
+		}
+		origin := c.GetHeader("Origin")
+		crossSite := c.GetHeader("Sec-Fetch-Site") == "cross-site"
+		if (origin != "" && !allowed[origin] && !sameHost(origin, c.Request.Host)) || (origin == "" && crossSite) {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"statusCode": http.StatusForbidden,
+				"message":    "cross-origin request refused",
+			})
+			return
+		}
+		c.Next()
+	}
+}
+
+// sameHost indique si l'origine désigne l'hôte qui reçoit la requête (requête same-origin).
+func sameHost(origin, host string) bool {
+	u, err := url.Parse(origin)
+	return err == nil && u.Host != "" && u.Host == host
+}
+
+// LimitBody plafonne la taille des corps de requête : 413 d'emblée si Content-Length dépasse
+// la limite, et lecture coupée à maxBytes sinon (corps envoyé en chunked).
 func LimitBody(maxBytes int64) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if c.Request.ContentLength > maxBytes {
+			c.AbortWithStatusJSON(http.StatusRequestEntityTooLarge, gin.H{
+				"statusCode": http.StatusRequestEntityTooLarge,
+				"message":    "request body too large",
+			})
+			return
+		}
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
 		c.Next()
 	}

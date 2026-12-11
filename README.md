@@ -21,16 +21,19 @@ MoneyTalk : suivi de dépenses et de revenus. Le projet est un monorepo :
 .
 ├── money_talk_api_go/      API Go : routes /transactions, middlewares de sécurité, Swagger UI
 │   ├── openapi.yaml        contrat de référence (source des types du front)
+│   ├── auth/               comptes, sessions (cookie HttpOnly), RequireAuth
 │   ├── transactions/       handler HTTP + Store (Mongo / mémoire pour les tests)
-│   └── middleware/         CORS, en-têtes de sécurité, garde CSRF, limite de taille
-├── money_talk_front/       front React : liste, ajout, suppression, solde
-├── docker/mongo-init/      jeu de données de démo pour Docker Compose
+│   └── middleware/         CORS, en-têtes de sécurité, contrôle d'origine, garde CSRF, limite de taille
+├── money_talk_front/       front React : connexion/inscription, liste, ajout, suppression, solde
+├── docker/mongo-init/      index Mongo créés au premier démarrage de Docker Compose
 ├── docker-compose.yml      stack locale complète (front + API + Mongo)
 ├── render.yaml             déploiement Render (Blueprint)
 └── .github/workflows/ci.yml
 ```
 
-Le front appelle toujours `/api/*` sur sa propre origine. Render (en production) ou Nginx (en Docker) relaie ces appels vers l'API. Il n'y a donc pas d'appel cross-origin depuis le navigateur.
+Le front appelle toujours `/api/*` sur sa propre origine. Render (en production) ou Nginx (en Docker) relaie ces appels vers l'API. Il n'y a donc pas d'appel cross-origin depuis le navigateur, et le cookie de session reste first-party.
+
+Chaque utilisateur crée son compte depuis l'écran « Créer un compte » et ne voit que ses propres transactions.
 
 ## Démarrer
 
@@ -87,13 +90,26 @@ CVE ──────┴─▶ Front · Lint ─▶ Front · Test ─┐
 
 ## Sécurité
 
-- **CORS** : liste blanche d'origines, sans joker.
-- **CSP stricte** sur le front (aucun `unsafe-inline`) et `default-src 'none'` sur l'API.
-- **Headers de durcissement** : `nosniff`, `X-Frame-Options`, `Referrer-Policy`, HSTS.
-- **CSRF** : les écritures exigent `Content-Type: application/json`, sinon 415.
-- **XSS** : React échappe le contenu, il n'y a aucun `dangerouslySetInnerHTML`, et les identifiants sont validés avant d'être placés dans une URL.
-- **Images Docker** non-root : `distroless` pour l'API, `nginx-unprivileged` pour le front.
+| Sujet | Mesure |
+|---|---|
+| **Authentification** | Comptes e-mail + mot de passe : bcrypt (coût 12), 8 à 72 caractères. Même message et même temps de réponse que l'e-mail existe ou non. Blocage 15 min après 5 échecs. |
+| **Session / cookie** | Jeton aléatoire de 256 bits dans le cookie `mt_session`, `HttpOnly` (illisible en JavaScript), `Secure`, `SameSite=Strict`, 7 jours. Seule son empreinte SHA-256 est stockée en base, avec expiration TTL. Nouveau jeton à chaque connexion (pas de fixation), session supprimée côté serveur à la déconnexion. |
+| **Autorisation** | Toutes les routes `/transactions` et `/auth/me` exigent une session. Chaque requête est filtrée par l'utilisateur connecté : la transaction d'un autre renvoie 404 (pas d'IDOR). |
+| **SOP / CORS** | Le front et l'API sont servis sur la même origine via `/api`. Le CORS est en liste blanche, sans joker et sans `Access-Control-Allow-Credentials` : une page d'un autre site ne peut ni lire les réponses ni utiliser la session. |
+| **CSRF** | Le cookie `SameSite=Strict` n'est jamais envoyé depuis un autre site. Les écritures exigent `Content-Type: application/json` (sinon 415), donc un preflight CORS en cross-origin. Le contrôle `Origin` / `Sec-Fetch-Site` renvoie 403 sur toute écriture venant d'une origine non autorisée. |
+| **XSS** | React échappe tout contenu (y compris nom et prénom), sans `dangerouslySetInnerHTML`. CSP stricte sans `unsafe-inline` sur le front, `default-src 'none'` sur l'API. Le jeton de session est inaccessible au JavaScript. Les identifiants sont validés avant d'être placés dans une URL. |
+| **Headers** | `nosniff`, `X-Frame-Options: DENY` et `frame-ancestors 'none'` (anti-clickjacking), `Referrer-Policy`, `Permissions-Policy`, HSTS, `Cache-Control: no-store` sur l'API. |
+| **Divers** | Corps de requête limités à 1 Mo. Erreurs internes jamais détaillées. Images Docker non-root (`distroless`, `nginx-unprivileged`). Secrets et CVE contrôlés en CI. |
 
+
+### Tests de sécurité
+
+| Niveau | Où | Ce qui est vérifié |
+|---|---|---|
+| API, bout en bout | `money_talk_api_go/security_test.go` | Toutes les routes non publiques exigent une session, IDOR, mass assignment, cookie durci, révocation à la déconnexion, rotation du jeton, jeton falsifié, énumération de comptes, bruteforce, CSRF (Origin, Sec-Fetch-Site, formulaires), CORS, injection NoSQL, XSS stockée, en-têtes, taille des corps. |
+| Front | `money_talk_front/tests/security/` (`npm run test:security`) | Payloads XSS rendus en texte, interdiction statique de `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `localStorage`, `document.cookie`…, CSP et en-têtes identiques entre `render.yaml` et `nginx.conf`. |
+| E2E | `money_talk_front/tests/e2e/auth.spec.ts` | Cookie `HttpOnly` et `SameSite=Strict`, absent de `document.cookie`. |
+| DAST | CI, job Docker · Compose | OWASP ZAP : scan passif du front et scan actif de l'API à partir du contrat. Les règles critiques (`.zap/rules.tsv`) bloquent la CI. Rapports en artefact `zap-reports`. |
 ## Contribuer
 
 - Une branche par sujet, avec une PR vers `main` et une CI verte.

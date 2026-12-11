@@ -36,3 +36,20 @@ li .desc {
 .error {
   color: crimson;
 }
+.user-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #8884;
+}
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  margin-top: 0.75rem;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
