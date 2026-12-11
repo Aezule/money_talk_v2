@@ -15,7 +15,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 type Props = { onUnauthorized: () => void }
 
-export function Dashboard({ onUnauthorized }: Props) {
+export function Dashboard({ onUnauthorized }: Readonly<Props>) {
   const [items, setItems] = useState<Transaction[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
