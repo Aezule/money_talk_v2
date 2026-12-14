@@ -134,6 +134,15 @@ func TestLimitBody(t *testing.T) {
 	if w := serve(r, http.MethodPost, "", "", "123456789"); w.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("corps trop gros accepté : %d", w.Code)
 	}
+
+	// Corps sans Content-Length (chunked) : la lecture est coupée à la limite.
+	req := httptest.NewRequest(http.MethodPost, "/ping", io.NopCloser(strings.NewReader("123456789")))
+	req.ContentLength = -1
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("corps chunked trop gros accepté : %d", w.Code)
+	}
 }
 
 func TestParseOrigins(t *testing.T) {
@@ -144,5 +153,38 @@ func TestParseOrigins(t *testing.T) {
 	}
 	if ParseOrigins("") != nil {
 		t.Fatal("une liste vide doit donner nil")
+	}
+}
+
+func TestCheckOrigin(t *testing.T) {
+	r := newRouter(CheckOrigin([]string{frontOrigin}))
+	cases := []struct {
+		name, method, origin, fetchSite string
+		want                            int
+	}{
+		{"écriture depuis le front", http.MethodPost, frontOrigin, "same-origin", http.StatusOK},
+		{"écriture depuis un autre site", http.MethodPost, "https://evil.example", "cross-site", http.StatusForbidden},
+		{"suppression depuis un autre site", http.MethodDelete, "https://evil.example", "", http.StatusForbidden},
+		{"Origin null (iframe sandbox)", http.MethodPost, "null", "", http.StatusForbidden},
+		{"sans Origin mais cross-site", http.MethodPost, "", "cross-site", http.StatusForbidden},
+		{"client non navigateur", http.MethodPost, "", "", http.StatusOK},
+		{"même origine que l'API (Swagger UI)", http.MethodPost, "http://example.com", "same-origin", http.StatusOK},
+		{"lecture depuis un autre site", http.MethodGet, "https://evil.example", "cross-site", http.StatusOK},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, "/ping", strings.NewReader(""))
+			if tc.origin != "" {
+				req.Header.Set("Origin", tc.origin)
+			}
+			if tc.fetchSite != "" {
+				req.Header.Set("Sec-Fetch-Site", tc.fetchSite)
+			}
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != tc.want {
+				t.Fatalf("attendu %d, reçu %d", tc.want, w.Code)
+			}
+		})
 	}
 }

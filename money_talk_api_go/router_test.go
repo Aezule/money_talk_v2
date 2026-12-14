@@ -34,7 +34,7 @@ func TestAllowedOrigins(t *testing.T) {
 
 func TestSetupRouter_Routes(t *testing.T) {
 	registered := map[string]bool{}
-	for _, route := range setupRouter(nil).Routes() {
+	for _, route := range setupRouter(nil, nil).Routes() {
 		registered[route.Method+" "+route.Path] = true
 	}
 	for _, route := range []string{
@@ -46,6 +46,10 @@ func TestSetupRouter_Routes(t *testing.T) {
 		http.MethodDelete + " /transactions/:id",
 		http.MethodGet + " /openapi.yaml",
 		http.MethodGet + " /docs",
+		http.MethodPost + " /auth/register",
+		http.MethodPost + " /auth/login",
+		http.MethodPost + " /auth/logout",
+		http.MethodGet + " /auth/me",
 	} {
 		if !registered[route] {
 			t.Errorf("route manquante : %s", route)
@@ -55,7 +59,7 @@ func TestSetupRouter_Routes(t *testing.T) {
 
 func TestSetupRouter_Protections(t *testing.T) {
 	t.Setenv("CORS_ALLOWED_ORIGINS", "")
-	r := setupRouter(nil)
+	r := setupRouter(nil, nil)
 
 	preflight := httptest.NewRequest(http.MethodOptions, "/transactions", nil)
 	preflight.Header.Set("Origin", defaultAllowedOrigins)
@@ -74,5 +78,22 @@ func TestSetupRouter_Protections(t *testing.T) {
 	r.ServeHTTP(w, form)
 	if w.Code != http.StatusUnsupportedMediaType {
 		t.Fatalf("un POST de formulaire doit être refusé (415), reçu %d", w.Code)
+	}
+
+	forged := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
+	forged.Header.Set("Content-Type", "application/json")
+	forged.Header.Set("Origin", "https://evil.example")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, forged)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("une écriture depuis un autre site doit être refusée (403), reçu %d", w.Code)
+	}
+
+	for _, path := range []string{"/transactions", "/transactions/recurring", "/auth/me"} {
+		w = httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if w.Code != http.StatusUnauthorized {
+			t.Fatalf("%s sans session : attendu 401, reçu %d", path, w.Code)
+		}
 	}
 }

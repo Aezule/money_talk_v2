@@ -11,6 +11,12 @@ API_URL=http://localhost:8080 npm run dev
 
 Les types de l'API sont générés depuis l'OpenAPI : `npm run gen:api` (→ `src/api/schema.d.ts`).
 
+## Authentification
+
+Sans session, l'app affiche l'écran de connexion ou d'inscription. Une fois connecté, une barre affiche le nom et l'e-mail de l'utilisateur, avec un bouton de déconnexion.
+
+La session est un cookie `HttpOnly` posé par l'API : le front ne le lit ni ne le stocke jamais. Une réponse 401 (session expirée) ramène à l'écran de connexion.
+
 ## Lint & commits
 
 - `npm run lint` / `npm run lint:fix` (ESLint + typescript-eslint + react-hooks)

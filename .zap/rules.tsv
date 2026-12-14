@@ -1,0 +1,18 @@
+10010	FAIL	Cookie No HttpOnly Flag
+10011	FAIL	Cookie Without Secure Flag
+10054	FAIL	Cookie without SameSite Attribute
+10020	FAIL	Missing Anti-clickjacking Header
+10021	FAIL	X-Content-Type-Options Header Missing
+10038	FAIL	Content Security Policy (CSP) Header Not Set
+10055	WARN	CSP
+10036	FAIL	Server Leaks Version Information
+10037	FAIL	Server Leaks Information via X-Powered-By
+10098	FAIL	Cross-Domain Misconfiguration
+10105	FAIL	Weak Authentication Method
+40003	FAIL	CRLF Injection
+40012	FAIL	Cross Site Scripting (Reflected)
+40014	FAIL	Cross Site Scripting (Persistent)
+40018	FAIL	SQL Injection
+40033	FAIL	NoSQL Injection - MongoDB
+90019	FAIL	Server Side Code Injection
+90020	FAIL	Remote OS Command Injection

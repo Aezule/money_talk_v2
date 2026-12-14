@@ -2,9 +2,86 @@ openapi: 3.0.0
 info:
   title: Coordination Front Back
   version: 0.0.1
-# security:
-#   - bearerAuth: []
+  description: |
+    API MoneyTalk. Authentification par session : `POST /auth/login` (ou `/auth/register`) pose le
+    cookie `mt_session` (HttpOnly, Secure, SameSite=Strict), envoyé ensuite automatiquement par le
+    navigateur. Les écritures exigent `Content-Type: application/json` et une origine autorisée.
+security:
+  - cookieAuth: []
 paths:
+  /auth/register:
+    post:
+      summary: Crée un compte et ouvre une session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+      responses:
+        '201':
+          description: Compte créé, cookie de session posé
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /auth/login:
+    post:
+      summary: Ouvre une session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: Connecté, cookie de session posé
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /auth/logout:
+    post:
+      summary: Ferme la session et efface le cookie
+      security: []
+      responses:
+        '204':
+          description: Déconnecté
+
+  /auth/me:
+    get:
+      summary: Utilisateur connecté
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /transactions:
     get:
       summary: Recupère toutes les transactions
@@ -149,9 +226,17 @@ paths:
 
 components:
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: mt_session
+
+  headers:
+    SessionCookie:
+      description: Cookie de session (HttpOnly, Secure, SameSite=Strict, 7 jours)
+      schema:
+        type: string
+        example: mt_session=demo-session-token; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Strict
 
   schemas:
     TransactionInput:
@@ -191,6 +276,63 @@ components:
               example: 6b0019506723ec33747c6203
         - $ref: '#/components/schemas/TransactionInput'
 
+    User:
+      type: object
+      required: [id, email, firstName, lastName]
+      properties:
+        id:
+          type: string
+          example: 6b0019506723ec33747c62f0
+        email:
+          type: string
+          format: email
+          example: alice@example.com
+        firstName:
+          type: string
+          example: Alice
+        lastName:
+          type: string
+          example: Martin
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-01T09:00:00.000Z'
+
+    RegisterInput:
+      type: object
+      required: [email, password, firstName, lastName]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: alice@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+        firstName:
+          type: string
+          maxLength: 100
+          example: Alice
+        lastName:
+          type: string
+          maxLength: 100
+          example: Martin
+
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: alice@example.com
+        password:
+          type: string
+          format: password
+
     Error:
       type: object
       properties:
@@ -200,6 +342,33 @@ components:
           type: string
 
   responses:
+    Conflict:
+      description: E-mail déjà utilisé
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            statusCode: 409
+            message: email already registered
+    InvalidCredentials:
+      description: E-mail ou mot de passe incorrect
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            statusCode: 401
+            message: invalid email or password
+    TooManyRequests:
+      description: Trop d'échecs de connexion, compte temporairement bloqué
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            statusCode: 429
+            message: too many failed attempts, retry later
     BadRequest:
       description: Body invalide
       content:
@@ -210,14 +379,14 @@ components:
             statusCode: 400
             message: amount must be a number
     Unauthorized:
-      description: Token absent ou invalide
+      description: Session absente, invalide ou expirée
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
           example:
             statusCode: 401
-            message: Invalid token
+            message: authentication required
     NotFound:
       description: Transaction introuvable
       content:

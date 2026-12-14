@@ -3,7 +3,7 @@ import { formatCents, signedAmount } from '../lib/money'
 
 type Props = { items: Transaction[]; onDelete: (id: string) => void }
 
-export function TransactionList({ items, onDelete }: Props) {
+export function TransactionList({ items, onDelete }: Readonly<Props>) {
   if (items.length === 0) return <p>Aucune transaction.</p>
   return (
     <ul aria-label="Transactions">

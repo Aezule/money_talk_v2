@@ -10,7 +10,7 @@ import (
 func get(t *testing.T, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	w := httptest.NewRecorder()
-	setupRouter(nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+	setupRouter(nil, nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
 	if w.Code != http.StatusOK {
 		t.Fatalf("%s : attendu 200, reçu %d", path, w.Code)
 	}
